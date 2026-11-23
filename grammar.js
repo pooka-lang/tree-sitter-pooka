@@ -66,7 +66,10 @@ module.exports = grammar({
       $.function_expression, $.match_expression, $.loop_expression, $.break_expression,
       $.continue_expression, $.panic_expression, $.echo_expression, $.bit_array),
     parenthesized_expression: $ => seq('(', $._expression, ')'),
-    list: $ => seq('[', comma($._expression), ']'),
+    // A list may end in a spread, `[first, ..rest]` (Pooka 0.2.0).
+    list: $ => seq('[', optional(seq($._expression, repeat(seq(',', $._expression)),
+      optional(seq(',', $.list_spread)), optional(','))), ']'),
+    list_spread: $ => seq('..', $._expression),
     tuple: $ => seq('#(', comma($._expression), ')'),
     binary_expression: $ => choice(...[
       [PREC.assignment, ['=', '+=', '-=', '*=']], [PREC.pipe, ['|>']], [PREC.or, ['||']],
@@ -76,7 +79,9 @@ module.exports = grammar({
     ].map(([p, ops]) => prec.left(p, seq(field('left', $._expression), field('operator', ops.length === 1 ? ops[0] : choice(...ops)), field('right', $._expression))))),
     unary_expression: $ => prec(PREC.unary, seq(choice('!', '-'), $._expression)),
     call_expression: $ => prec.left(PREC.postfix, seq(field('function', $._expression), '(', comma($._expression), ')')),
-    member_expression: $ => prec.left(PREC.postfix, seq(field('object', $._expression), '.', field('member', choice($.identifier, $.type_identifier, 'new')))),
+    member_expression: $ => prec.left(PREC.postfix, seq(field('object', $._expression), '.', field('member', choice($.identifier, $.type_identifier, 'new', $.tuple_index)))),
+    // Tuple elements by position, `pair.0` (Pooka 0.2.0).
+    tuple_index: _ => token.immediate(/[0-9]+/),
     propagation_expression: $ => prec.left(PREC.postfix, seq($._expression, '?')),
     function_expression: $ => seq('fn', $.parameters, optional(seq('->', $.type)), $.block),
     match_expression: $ => seq('match', $._expression, '{', repeat($.match_arm), '}'),
@@ -89,8 +94,8 @@ module.exports = grammar({
     bit_array: $ => seq('<<', comma($.bit_segment), '>>'),
     bit_segment: $ => seq($._expression, optional(seq(':', $.bit_option, repeat(seq('-', $.bit_option))))),
     bit_option: $ => choice($.identifier, $.number, seq($.identifier, '(', $._expression, ')')),
-    // Patterns have their own syntax. List tails and constructor destructuring
-    // must not make list-spread construction or numeric tuple access look valid.
+    // Patterns have their own syntax: a list tail in a pattern binds a name,
+    // where a list spread in an expression takes any expression.
     // Ordinary expressions still recover through Tree-sitter ERROR/MISSING nodes
     // while a user is typing; no compiler-only syntax is silently accepted.
     _pattern: $ => choice($.identifier, $.type_identifier, '_', $.number,
@@ -114,8 +119,10 @@ module.exports = grammar({
     identifier: _ => /_*[a-z][a-zA-Z0-9_]*/,
     type_identifier: _ => /_*[A-Z][a-zA-Z0-9_]*/,
     number: _ => token(choice(/0[xX][0-9a-fA-F_]+/, /0[bB][01_]+/, /0[oO][0-7_]+/, /[0-9][0-9_]*(\.[0-9][0-9_]*)?([eE][+-]?[0-9][0-9_]*)?/)),
-    string: $ => seq('"', repeat(choice($.escape_sequence, /[^"\\]+/)), '"'),
-    escape_sequence: _ => token(seq('\\', choice(/[^u]/, /u\{[0-9a-fA-F]+\}/))),
+    // Every piece after the opening quote is immediate, so no extras (comments
+    // or whitespace tokens) can start inside a string: `"// x"` is text.
+    string: $ => seq('"', repeat(choice($.escape_sequence, token.immediate(prec(1, /[^"\\]+/)))), token.immediate('"')),
+    escape_sequence: _ => token.immediate(seq('\\', choice(/[^u]/, /u\{[0-9a-fA-F]+\}/))),
     boolean: _ => choice('True', 'False'), nil: _ => 'Nil', self: _ => 'self', super: _ => 'super',
     module_comment: _ => token(seq('////', /[^\n]*/)),
     doc_comment: _ => token(seq('///', /[^\/\n][^\n]*|/)),

@@ -785,3 +785,104 @@ combine(a: Int, b: Int) {
         (binary_expression
           (identifier)
           (number))))))
+
+================================================================================
+Comment markers inside strings and list spreads
+================================================================================
+
+module m
+
+f(found: Found, line: String) -> List(String) {
+  match string.split_once(line, "// expect:") {
+    Some(text) -> [text, "a\\n//b", ..found.output]
+    None -> []
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (module_declaration
+    (identifier))
+  (function_declaration
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type
+          (type_identifier)))
+      (parameter
+        (identifier)
+        (type
+          (type_identifier))))
+    (type
+      (applied_type
+        (type_identifier)
+        (type
+          (type_identifier))))
+    (block
+      (match_expression
+        (call_expression
+          (member_expression
+            (identifier)
+            (identifier))
+          (identifier)
+          (string))
+        (match_arm
+          (constructor_pattern
+            (type_identifier)
+            (identifier))
+          (list
+            (identifier)
+            (string
+              (escape_sequence))
+            (list_spread
+              (member_expression
+                (identifier)
+                (identifier)))))
+        (match_arm
+          (type_identifier)
+          (list))))))
+
+================================================================================
+Tuple elements by position
+================================================================================
+
+module m
+
+first(pair: #(Int, #(Int, Int))) -> Int {
+  pair.0 + pair.1.0
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (module_declaration
+    (identifier))
+  (function_declaration
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type
+          (tuple_type
+            (type
+              (type_identifier))
+            (type
+              (tuple_type
+                (type
+                  (type_identifier))
+                (type
+                  (type_identifier))))))))
+    (type
+      (type_identifier))
+    (block
+      (binary_expression
+        (member_expression
+          (identifier)
+          (tuple_index))
+        (member_expression
+          (member_expression
+            (identifier)
+            (tuple_index))
+          (tuple_index))))))

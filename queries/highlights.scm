@@ -4,6 +4,7 @@
 (string) @string
 (escape_sequence) @string.escape
 (number) @number
+(tuple_index) @number
 (boolean) @boolean
 (nil) @constant.builtin
 (continue_expression) @keyword

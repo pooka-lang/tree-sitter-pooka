@@ -94,8 +94,8 @@ indents = check('tree-sitter', 'query', str(HERE / 'queries/indents.scm'), str(e
 assert re.search(r'capture: \d+ - end, start: \(7, 0\)', indents), indents
 print('Enums, concise classes, contextual enum, highlighting, outline and indentation passed.')
 
-# `&` and `|` are bitwise operators in expressions; `|` between patterns is
-# rejected (see test/fixtures/invalid/pattern_alternatives.pooka).
+# `&` and `|` are bitwise operators in expressions. Match-arm alternatives
+# are allowed at the top level of a pattern.
 bitwise_source = HERE / 'test/fixtures/bitwise.pooka'
 check('tree-sitter', 'parse', '-q', str(bitwise_source))
 for query in [HERE / 'queries/highlights.scm']:
